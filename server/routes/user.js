@@ -24,6 +24,6 @@ router.put('/update-role/:userId', verifyToken, verifyManager, updateRole)
 
 // DELETE
 router.delete('/delete/:userId', verifyToken, verifySuperAdmin, deleteUser)
-router.delete('/delete-whole-collection', deleteWholeCollection)
+router.delete('/delete-whole-collection', verifyToken, verifySuperAdmin, deleteWholeCollection)
 
 export default router
