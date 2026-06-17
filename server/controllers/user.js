@@ -4,6 +4,11 @@ import { createError } from '../utils/error.js'
 import bcrypt from 'bcryptjs'
 import validator from 'validator'
 
+const PHONE_REGEX = /^\+?\d{10,15}$/
+const CNIC_REGEX = /^(\d{13}|\d{5}-\d{7}-\d)$/
+
+const isValidPhone = (phone) => PHONE_REGEX.test(String(phone).trim())
+const isValidCNIC = (cnic) => CNIC_REGEX.test(String(cnic).trim())
 
 export const getUsers = async (req, res, next) => {
     try {
@@ -116,6 +121,12 @@ export const createClient = async (req, res, next) => {
         if (email && !validator.isEmail(email)) {
             return next(createError(400, 'Invalid Email Address'))
         }
+        if (!isValidPhone(phone)) {
+            return next(createError(400, 'Invalid phone number'))
+        }
+        if (CNIC && !isValidCNIC(CNIC)) {
+            return next(createError(400, 'Invalid CNIC format'))
+        }
 
         if (email) {
             const findedUser = await User.findOne({ email })
@@ -141,6 +152,12 @@ export const createEmployee = async (req, res, next) => {
         }
         if (email && !validator.isEmail(email)) {
             return next(createError(400, 'Invalid Email Address'))
+        }
+        if (!isValidPhone(phone)) {
+            return next(createError(400, 'Invalid phone number'))
+        }
+        if (CNIC && !isValidCNIC(CNIC)) {
+            return next(createError(400, 'Invalid CNIC format'))
         }
         if (password.length < 6) {
             return next(createError(400, 'Password must be at least 6 characters'))
@@ -185,30 +202,64 @@ export const updateUser = async (req, res, next) => {
     try {
         const { userId } = req.params
         const { firstName, lastName, username, email, phone, city, CNIC } = req.body
+        const updateData = {}
 
-        if (!firstName || !lastName || !username || !phone) {
-            return next(createError(400, 'Make sure to provide all the fields'))
+        if (firstName !== undefined) {
+            if (!String(firstName).trim()) return next(createError(400, 'First name is required'))
+            updateData.firstName = firstName
         }
-        if (email && !validator.isEmail(email)) {
+        if (lastName !== undefined) {
+            if (!String(lastName).trim()) return next(createError(400, 'Last name is required'))
+            updateData.lastName = lastName
+        }
+        if (username !== undefined) {
+            if (!String(username).trim()) return next(createError(400, 'Username is required'))
+            updateData.username = username
+        }
+        if (email !== undefined) {
+            if (email && !validator.isEmail(email)) {
+                return next(createError(400, 'Invalid Email Address'))
+            }
+            updateData.email = email
+        }
+        if (phone !== undefined) {
+            if (!isValidPhone(phone)) {
+                return next(createError(400, 'Invalid phone number'))
+            }
+            updateData.phone = phone
+        }
+        if (city !== undefined) updateData.city = city
+        if (CNIC !== undefined) {
+            if (CNIC && !isValidCNIC(CNIC)) {
+                return next(createError(400, 'Invalid CNIC format'))
+            }
+            updateData.CNIC = CNIC
+        }
+
+        if (!Object.keys(updateData).length) {
+            return next(createError(400, 'Provide at least one field to update'))
+        }
+
+        if (updateData.email && !validator.isEmail(updateData.email)) {
             return next(createError(400, 'Invalid Email Address'))
         }
 
         const findedUser = await User.findById(userId)
         if (!findedUser) return next(createError(404, 'User not exist'))
 
-        if (username !== findedUser.username) {
-            const existingUsername = await User.findOne({ username })
+        if (updateData.username && updateData.username !== findedUser.username) {
+            const existingUsername = await User.findOne({ username: updateData.username })
             if (existingUsername) return next(createError(400, 'Username already exist'))
         }
 
-        if (email && email !== findedUser.email) {
-            const existingEmail = await User.findOne({ email })
+        if (updateData.email && updateData.email !== findedUser.email) {
+            const existingEmail = await User.findOne({ email: updateData.email })
             if (existingEmail) return next(createError(400, 'Email already exist'))
         }
 
         const updatedUser = await User.findByIdAndUpdate(
             userId,
-            { firstName, lastName, username, email, phone, city, CNIC },
+            updateData,
             { new: true }
         )
         res.status(200).json({ result: updatedUser, message: 'User updated successfully', success: true })
