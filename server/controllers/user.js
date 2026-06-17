@@ -10,11 +10,19 @@ const CNIC_REGEX = /^(\d{13}|\d{5}-\d{7}-\d)$/
 const isValidPhone = (phone) => PHONE_REGEX.test(String(phone).trim())
 const isValidCNIC = (cnic) => CNIC_REGEX.test(String(cnic).trim())
 
+const sanitizeUser = (user) => {
+    if (!user) return user
+    const { password, ...userWithoutPassword } = user.toObject ? user.toObject() : user
+    return userWithoutPassword
+}
+
+const sanitizeUsers = (users) => users.map(sanitizeUser)
+
 export const getUsers = async (req, res, next) => {
     try {
 
         const users = await User.find()
-        res.status(200).json({ result: users, message: 'users fetched seccessfully', success: true })
+        res.status(200).json({ result: sanitizeUsers(users), message: 'users fetched seccessfully', success: true })
 
     } catch (err) {
         next(createError(500, err.message))
@@ -27,9 +35,9 @@ export const getUser = async (req, res, next) => {
 
         const { userId } = req.params
         const findedUser = await User.findById(userId)
-        if (!findedUser) return next(createError(401, 'User not exist'))
+        if (!findedUser) return next(createError(404, 'User not exist'))
 
-        res.status(200).json({ result: findedUser, message: 'user fetched seccessfully', success: true })
+        res.status(200).json({ result: sanitizeUser(findedUser), message: 'user fetched seccessfully', success: true })
 
     } catch (err) {
         next(createError(500, err.message))
@@ -64,7 +72,7 @@ export const filterUser = async (req, res, next) => {
         if (query.length > 0) {
             query = await query.populate('userId').exec();
         }
-        res.status(200).json({ result: query });
+        res.status(200).json({ result: sanitizeUsers(query) });
 
     } catch (error) {
         next(createError(500, error.message));
@@ -76,7 +84,7 @@ export const getClients = async (req, res, next) => {
     try {
 
         const findedClients = await User.find({ role: 'client' })
-        res.status(200).json({ result: findedClients, message: 'clients fetched seccessfully', success: true })
+        res.status(200).json({ result: sanitizeUsers(findedClients), message: 'clients fetched seccessfully', success: true })
 
     } catch (err) {
         next(createError(500, err.message))
@@ -94,7 +102,7 @@ export const getEmployeeClients = async (req, res, next) => {
             return employeeLeads.findIndex(lead => lead.clientPhone.toString() === client.phone.toString()) !== -1
         });
 
-        res.status(200).json({ result: allClients, message: 'clients fetched successfully', success: true });
+        res.status(200).json({ result: sanitizeUsers(allClients), message: 'clients fetched successfully', success: true });
     } catch (err) {
         next(createError(500, err.message));
     }
@@ -104,7 +112,7 @@ export const getEmployees = async (req, res, next) => {
     try {
 
         const findedEmployees = await User.find({ role: 'employee' })
-        res.status(200).json({ result: findedEmployees, message: 'employees fetched seccessfully', success: true })
+        res.status(200).json({ result: sanitizeUsers(findedEmployees), message: 'employees fetched seccessfully', success: true })
 
     } catch (err) {
         next(createError(500, err.message))
@@ -137,7 +145,7 @@ export const createClient = async (req, res, next) => {
         if (existingUsername) return next(createError(400, 'Username already exist'))
 
         const result = await User.create({ firstName, lastName, username, phone, email, city, CNIC, role: 'client' })
-        res.status(200).json({ result, message: 'client created seccessfully', success: true })
+        res.status(200).json({ result: sanitizeUser(result), message: 'client created seccessfully', success: true })
 
     } catch (err) {
         next(createError(500, err.message))
@@ -174,7 +182,7 @@ export const createEmployee = async (req, res, next) => {
         const hashedPassword = await bcrypt.hash(password, 12)
 
         const result = await User.create({ firstName, lastName, username, password: hashedPassword, phone, email, city, CNIC, role: 'employee' })
-        res.status(200).json({ result, message: 'employee created seccessfully', success: true })
+        res.status(200).json({ result: sanitizeUser(result), message: 'employee created seccessfully', success: true })
 
     } catch (err) {
         next(createError(500, err.message))
@@ -191,7 +199,7 @@ export const updateRole = async (req, res, next) => {
         if (!findedUser) return next(createError(401, 'User not exist'))
 
         const updatedUser = await User.findByIdAndUpdate(userId, { role }, { new: true })
-        res.status(200).json({ reuslt: updatedUser, message: 'Role updated successfully', success: true })
+        res.status(200).json({ reuslt: sanitizeUser(updatedUser), message: 'Role updated successfully', success: true })
 
     } catch (err) {
         next(createError(500, err.message))
@@ -262,7 +270,7 @@ export const updateUser = async (req, res, next) => {
             updateData,
             { new: true }
         )
-        res.status(200).json({ result: updatedUser, message: 'User updated successfully', success: true })
+        res.status(200).json({ result: sanitizeUser(updatedUser), message: 'User updated successfully', success: true })
 
     } catch (err) {
         next(createError(500, err.message))
@@ -276,7 +284,7 @@ export const deleteUser = async (req, res, next) => {
         if (!findedUser) return next(createError(400, 'User not exist'))
 
         const deletedUser = await User.findByIdAndDelete(userId)
-        res.status(200).json({ result: deletedUser, message: 'User deleted successfully', success: true })
+        res.status(200).json({ result: sanitizeUser(deletedUser), message: 'User deleted successfully', success: true })
 
     } catch (err) {
         next(createError(500, err.message))
