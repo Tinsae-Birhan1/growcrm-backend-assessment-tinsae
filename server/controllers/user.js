@@ -2,6 +2,7 @@ import User from '../models/user.js'
 import Lead from '../models/lead.js'
 import { createError } from '../utils/error.js'
 import bcrypt from 'bcryptjs'
+import validator from 'validator'
 
 
 export const getUsers = async (req, res, next) => {
@@ -107,11 +108,24 @@ export const getEmployees = async (req, res, next) => {
 
 export const createClient = async (req, res, next) => {
     try {
+        const { firstName, lastName, username, phone, email, city, CNIC } = req.body
 
-        const findedUser = await User.findOne({ email: req.body.email })
-        if (Boolean(findedUser)) return next(createError(400, 'Email already exist'))
+        if (!firstName || !lastName || !username || !phone) {
+            return next(createError(400, 'Make sure to provide all the fields'))
+        }
+        if (email && !validator.isEmail(email)) {
+            return next(createError(400, 'Invalid Email Address'))
+        }
 
-        const result = await User.create({ ...req.body, role: 'client' })
+        if (email) {
+            const findedUser = await User.findOne({ email })
+            if (findedUser) return next(createError(400, 'Email already exist'))
+        }
+
+        const existingUsername = await User.findOne({ username })
+        if (existingUsername) return next(createError(400, 'Username already exist'))
+
+        const result = await User.create({ firstName, lastName, username, phone, email, city, CNIC, role: 'client' })
         res.status(200).json({ result, message: 'client created seccessfully', success: true })
 
     } catch (err) {
@@ -120,14 +134,29 @@ export const createClient = async (req, res, next) => {
 }
 export const createEmployee = async (req, res, next) => {
     try {
+        const { firstName, lastName, username, password, phone, email, city, CNIC } = req.body
 
-        const findedUser = await User.findOne({ username: req.body.username })
-        if (Boolean(findedUser)) return next(createError(400, 'Username already exist'))
+        if (!firstName || !lastName || !username || !password || !phone) {
+            return next(createError(400, 'Make sure to provide all the fields'))
+        }
+        if (email && !validator.isEmail(email)) {
+            return next(createError(400, 'Invalid Email Address'))
+        }
+        if (password.length < 6) {
+            return next(createError(400, 'Password must be at least 6 characters'))
+        }
 
-        const { password } = req.body
+        const findedUser = await User.findOne({ username })
+        if (findedUser) return next(createError(400, 'Username already exist'))
+
+        if (email) {
+            const existingEmail = await User.findOne({ email })
+            if (existingEmail) return next(createError(400, 'Email already exist'))
+        }
+
         const hashedPassword = await bcrypt.hash(password, 12)
 
-        const result = await User.create({ ...req.body, password: hashedPassword, role: 'employee' })
+        const result = await User.create({ firstName, lastName, username, password: hashedPassword, phone, email, city, CNIC, role: 'employee' })
         res.status(200).json({ result, message: 'employee created seccessfully', success: true })
 
     } catch (err) {
