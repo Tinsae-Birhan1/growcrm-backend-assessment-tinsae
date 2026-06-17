@@ -181,6 +181,43 @@ export const updateRole = async (req, res, next) => {
     }
 }
 
+export const updateUser = async (req, res, next) => {
+    try {
+        const { userId } = req.params
+        const { firstName, lastName, username, email, phone, city, CNIC } = req.body
+
+        if (!firstName || !lastName || !username || !phone) {
+            return next(createError(400, 'Make sure to provide all the fields'))
+        }
+        if (email && !validator.isEmail(email)) {
+            return next(createError(400, 'Invalid Email Address'))
+        }
+
+        const findedUser = await User.findById(userId)
+        if (!findedUser) return next(createError(404, 'User not exist'))
+
+        if (username !== findedUser.username) {
+            const existingUsername = await User.findOne({ username })
+            if (existingUsername) return next(createError(400, 'Username already exist'))
+        }
+
+        if (email && email !== findedUser.email) {
+            const existingEmail = await User.findOne({ email })
+            if (existingEmail) return next(createError(400, 'Email already exist'))
+        }
+
+        const updatedUser = await User.findByIdAndUpdate(
+            userId,
+            { firstName, lastName, username, email, phone, city, CNIC },
+            { new: true }
+        )
+        res.status(200).json({ result: updatedUser, message: 'User updated successfully', success: true })
+
+    } catch (err) {
+        next(createError(500, err.message))
+    }
+}
+
 export const deleteUser = async (req, res, next) => {
     try {
         const { userId } = req.params
